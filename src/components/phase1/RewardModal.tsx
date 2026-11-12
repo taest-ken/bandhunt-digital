@@ -64,9 +64,9 @@ export const RewardModal: React.FC<RewardModalProps> = ({
   // Compute remaining countdown seconds based on when this node was first unlocked
   const computeRemaining = () => {
     if (isPastNode || spotNumber >= 6 || isFinalNode) return 0;
-    if (!levelTimerStartMs) return 59;
+    if (!levelTimerStartMs) return 30;
     const elapsedSec = Math.floor((Date.now() - levelTimerStartMs) / 1000);
-    return Math.max(0, 59 - elapsedSec);
+    return Math.max(0, 30 - elapsedSec);
   };
 
   const [secondsLeft, setSecondsLeft] = useState(computeRemaining);
