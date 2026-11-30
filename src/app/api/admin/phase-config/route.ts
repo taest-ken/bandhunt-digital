@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPhaseConfig, savePhaseConfig, computeActivePhase, PhaseConfig } from "@/lib/config/phaseManager";
+import { getPhaseConfigAsync, savePhaseConfigAsync, computeActivePhase, PhaseConfig } from "@/lib/config/phaseManager";
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
   }
 
-  const config = getPhaseConfig();
+  const config = await getPhaseConfigAsync();
   const activePhase = computeActivePhase(config);
 
   return NextResponse.json({
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
     const { phase2StartTime, phase3StartTime, manualOverride } = body;
 
-    const updated = savePhaseConfig({
+    const updated = await savePhaseConfigAsync({
       ...(phase2StartTime ? { phase2StartTime } : {}),
       ...(phase3StartTime ? { phase3StartTime } : {}),
       ...(manualOverride ? { manualOverride } : {}),

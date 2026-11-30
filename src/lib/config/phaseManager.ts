@@ -6,19 +6,20 @@ import { TourPhase } from "@/types/hitmap";
 export type ManualOverrideMode = "AUTO" | "FORCE_PHASE_1" | "FORCE_PHASE_2" | "FORCE_PHASE_3";
 
 export interface PhaseConfig {
-  phase2StartTime: string; // e.g. "2026-11-14T00:00:00+05:30"
-  phase3StartTime: string; // e.g. "2026-11-15T00:00:00+05:30"
+  phase2StartTime: string; // e.g. "2026-12-14T00:00:00+05:30"
+  phase3StartTime: string; // e.g. "2026-12-16T00:00:00+05:30"
   manualOverride: ManualOverrideMode;
 }
 
 const DEFAULT_CONFIG: PhaseConfig = {
-  phase2StartTime: "2026-11-14T00:00:00+05:30",
-  phase3StartTime: "2026-11-15T00:00:00+05:30",
+  phase2StartTime: "2026-12-14T00:00:00+05:30",
+  phase3StartTime: "2026-12-16T00:00:00+05:30",
   manualOverride: "AUTO",
 };
 
 declare global {
   var __bandhunt_phase_config: PhaseConfig | undefined;
+  var __last_phase_config_sync: number | undefined;
 }
 
 const PRIMARY_CONFIG_PATH = path.join(process.cwd(), "src", "data", "phase_config.json");
@@ -54,7 +55,7 @@ export function getPhaseConfig(): PhaseConfig {
     console.warn("Could not read /tmp phase_config.json:", err);
   }
 
-  // 2. Try primary project directory
+  // 2. Try primary project directory (bundled in build)
   try {
     if (fs.existsSync(PRIMARY_CONFIG_PATH)) {
       const raw = fs.readFileSync(PRIMARY_CONFIG_PATH, "utf-8");
@@ -75,6 +76,15 @@ export function getPhaseConfig(): PhaseConfig {
 }
 
 export async function getPhaseConfigAsync(): Promise<PhaseConfig> {
+  const now = Date.now();
+  const lastSync = globalThis.__last_phase_config_sync || 0;
+
+  // Return cached if synced in last 10 seconds
+  if (globalThis.__bandhunt_phase_config && now - lastSync < 10000) {
+    return globalThis.__bandhunt_phase_config;
+  }
+
+  // 1. Try Vercel KV / Upstash Redis
   const kv = getKvConfig();
   if (kv) {
     try {
@@ -91,11 +101,44 @@ export async function getPhaseConfigAsync(): Promise<PhaseConfig> {
             phase3StartTime: parsed.phase3StartTime || DEFAULT_CONFIG.phase3StartTime,
             manualOverride: parsed.manualOverride || DEFAULT_CONFIG.manualOverride,
           };
+          globalThis.__last_phase_config_sync = now;
           return globalThis.__bandhunt_phase_config;
         }
       }
     } catch (e) {
       console.warn("KV get phase error:", e);
+    }
+  }
+
+  // 2. Try Google Apps Script / Webhook Remote Store
+  const webhookUrl = process.env.RSVP_WEBHOOK_URL;
+  if (webhookUrl) {
+    try {
+      const sep = webhookUrl.includes("?") ? "&" : "?";
+      const res = await fetch(`${webhookUrl}${sep}action=get_phase_config`, {
+        cache: "no-store",
+        redirect: "follow",
+      });
+      if (res.ok) {
+        const text = await res.text();
+        try {
+          const parsed = JSON.parse(text);
+          if (parsed && (parsed.phase2StartTime || parsed.manualOverride)) {
+            globalThis.__bandhunt_phase_config = {
+              phase2StartTime: parsed.phase2StartTime || DEFAULT_CONFIG.phase2StartTime,
+              phase3StartTime: parsed.phase3StartTime || DEFAULT_CONFIG.phase3StartTime,
+              manualOverride: parsed.manualOverride || DEFAULT_CONFIG.manualOverride,
+            };
+            globalThis.__last_phase_config_sync = now;
+            try {
+              fs.writeFileSync(TMP_CONFIG_PATH, JSON.stringify(globalThis.__bandhunt_phase_config, null, 2), "utf-8");
+            } catch {}
+            return globalThis.__bandhunt_phase_config;
+          }
+        } catch {}
+      }
+    } catch (e) {
+      console.warn("Webhook get phase error:", e);
     }
   }
 
@@ -111,6 +154,7 @@ export function savePhaseConfig(updated: Partial<PhaseConfig>): PhaseConfig {
   };
 
   globalThis.__bandhunt_phase_config = nextConfig;
+  globalThis.__last_phase_config_sync = Date.now();
 
   // 1. Write to /tmp (always succeeds on Serverless)
   try {
@@ -143,6 +187,25 @@ export function savePhaseConfig(updated: Partial<PhaseConfig>): PhaseConfig {
     }).catch((e) => console.warn("KV set phase error:", e));
   }
 
+  // 4. Write to Google Apps Script / Webhook if available
+  const webhookUrl = process.env.RSVP_WEBHOOK_URL;
+  if (webhookUrl) {
+    fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      redirect: "follow",
+      body: JSON.stringify({
+        action: "save_phase_config",
+        config: nextConfig,
+      }),
+    }).catch((e) => console.warn("Webhook save phase config error:", e));
+  }
+
+  return nextConfig;
+}
+
+export async function savePhaseConfigAsync(updated: Partial<PhaseConfig>): Promise<PhaseConfig> {
+  const nextConfig = savePhaseConfig(updated);
   return nextConfig;
 }
 
@@ -170,4 +233,9 @@ export function computeActivePhase(config?: PhaseConfig): TourPhase {
 
   // On/after phase 3
   return "PHASE_3_WAITING";
+}
+
+export async function computeActivePhaseAsync(config?: PhaseConfig): Promise<TourPhase> {
+  const conf = config || (await getPhaseConfigAsync());
+  return computeActivePhase(conf);
 }

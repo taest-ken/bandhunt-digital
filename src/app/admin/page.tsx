@@ -102,8 +102,8 @@ export default function AdminDashboardPage() {
     phase3StartTime: string;
     manualOverride: "AUTO" | "FORCE_PHASE_1" | "FORCE_PHASE_2" | "FORCE_PHASE_3";
   }>({
-    phase2StartTime: "2026-11-14T00:00",
-    phase3StartTime: "2026-11-15T00:00",
+    phase2StartTime: "2026-12-14T00:00",
+    phase3StartTime: "2026-12-16T00:00",
     manualOverride: "AUTO",
   });
   const [currentActivePhase, setCurrentActivePhase] = useState<string>("PHASE_1_HUNT");
@@ -137,6 +137,15 @@ export default function AdminDashboardPage() {
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
 
   const checkStoredAuth = () => {
+    try {
+      const cachedConfig = localStorage.getItem("bandhunt_admin_phase_config");
+      if (cachedConfig) {
+        const parsed = JSON.parse(cachedConfig);
+        if (parsed.phase2StartTime && parsed.phase3StartTime) {
+          setPhaseConfig(parsed);
+        }
+      }
+    } catch {}
     try {
       const stored = sessionStorage.getItem("taest_founder_auth");
       if (stored) {
@@ -172,12 +181,16 @@ export default function AdminDashboardPage() {
           });
           if (phaseRes.ok) {
             const pJson = await phaseRes.json();
-            setPhaseConfig({
+            const loadedConfig = {
               phase2StartTime: isoToDatetimeLocal(pJson.config.phase2StartTime),
               phase3StartTime: isoToDatetimeLocal(pJson.config.phase3StartTime),
               manualOverride: pJson.config.manualOverride,
-            });
+            };
+            setPhaseConfig(loadedConfig);
             setCurrentActivePhase(pJson.activePhase);
+            try {
+              localStorage.setItem("bandhunt_admin_phase_config", JSON.stringify(loadedConfig));
+            } catch {}
           }
         } catch (err) {
           console.warn("Could not load phase config:", err);
@@ -223,6 +236,9 @@ export default function AdminDashboardPage() {
       if (res.ok) {
         const json = await res.json();
         setCurrentActivePhase(json.activePhase);
+        try {
+          localStorage.setItem("bandhunt_admin_phase_config", JSON.stringify(phaseConfig));
+        } catch {}
         setPhaseSuccessMessage("✅ Phase schedule & timings saved successfully!");
         setTimeout(() => setPhaseSuccessMessage(null), 5000);
       } else {
@@ -981,7 +997,7 @@ export default function AdminDashboardPage() {
                     <span className="text-xs font-mono font-black uppercase text-[#FF0040] flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5" /> Phase 2 (Live Drop) Unlock Time:
                     </span>
-                    <span className="text-[10px] font-mono font-bold text-gray-500">Default: 14th Nov</span>
+                    <span className="text-[10px] font-mono font-bold text-gray-500">Default: 14th Dec</span>
                   </div>
                   <input
                     type="datetime-local"
@@ -1001,7 +1017,7 @@ export default function AdminDashboardPage() {
                     <span className="text-xs font-mono font-black uppercase text-[#5D00FF] flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5" /> Phase 3 (Next City) Unlock Time:
                     </span>
-                    <span className="text-[10px] font-mono font-bold text-gray-500">Default: 15th Nov</span>
+                    <span className="text-[10px] font-mono font-bold text-gray-500">Default: 16th Dec</span>
                   </div>
                   <input
                     type="datetime-local"

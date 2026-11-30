@@ -1,18 +1,20 @@
 import { NextResponse } from "next/server";
 import { TOUR_NODES, TOUR_CONFIG } from "@/lib/config/tourSchedule";
-import { computeActivePhase } from "@/lib/config/phaseManager";
+import { computeActivePhase, getPhaseConfigAsync } from "@/lib/config/phaseManager";
 import { TourScheduleResponse, TourPhase } from "@/types/hitmap";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const now = Date.now();
 
+  const phaseConfig = await getPhaseConfigAsync();
+
   // Allow query param override for demo/testing (?phase=... or ?previewPhase=...)
   const overridePhase = (searchParams.get("phase") || searchParams.get("previewPhase")) as TourPhase | null;
   const phase: TourPhase =
     overridePhase && (overridePhase === "PHASE_1_HUNT" || overridePhase === "PHASE_2_LIVE" || overridePhase === "PHASE_3_WAITING")
       ? overridePhase
-      : computeActivePhase();
+      : computeActivePhase(phaseConfig);
 
   const elapsedMs = Math.max(0, now - TOUR_CONFIG.tourStartTime);
   const nodeDurationMs = TOUR_CONFIG.nodeDurationMinutes * 60 * 1000;

@@ -19,7 +19,6 @@
 
 function doPost(e) {
   try {
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
     var data = {};
     
     if (e && e.postData && e.postData.contents) {
@@ -32,6 +31,16 @@ function doPost(e) {
       data = e.parameter;
     }
 
+    // 1. If this is a phase schedule persistence call
+    if (data.action === "save_phase_config" && data.config) {
+      PropertiesService.getScriptProperties().setProperty("BANDHUNT_PHASE_CONFIG", JSON.stringify(data.config));
+      return ContentService
+        .createTextOutput(JSON.stringify({ status: "success", message: "Phase config saved successfully" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // 2. Otherwise handle normal attendee registration / RSVP
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
     var timestamp = data.timestamp || data.createdAt || new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
     var contact = String(data.contact || data.phone || data.email || data.experienceDescription || "");
     var city = String(data.city || data.suggestedCity || "Mumbai");
@@ -69,10 +78,19 @@ function doPost(e) {
 }
 
 /**
- * Returns all sheet rows as JSON so the /admin dashboard can pull directly from the Google Sheet
+ * Returns all sheet rows as JSON, or returns saved phase config if requested
  */
 function doGet(e) {
   try {
+    // 1. If querying saved phase config
+    if (e && e.parameter && e.parameter.action === "get_phase_config") {
+      var savedConfig = PropertiesService.getScriptProperties().getProperty("BANDHUNT_PHASE_CONFIG");
+      return ContentService
+        .createTextOutput(savedConfig || JSON.stringify({}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // 2. Otherwise return registered attendees list
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
     var rows = sheet.getDataRange().getValues();
     
