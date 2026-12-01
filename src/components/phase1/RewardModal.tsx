@@ -91,11 +91,11 @@ export const RewardModal: React.FC<RewardModalProps> = ({
   useEffect(() => {
     try {
       getHitmapAudioEngine().duckAudio(true);
-    } catch {}
+    } catch { }
     return () => {
       try {
         getHitmapAudioEngine().duckAudio(false);
-      } catch {}
+      } catch { }
     };
   }, []);
 
@@ -132,7 +132,7 @@ export const RewardModal: React.FC<RewardModalProps> = ({
     if (typeof window !== "undefined") {
       try {
         return localStorage.getItem("bandhunt_player_phone") || "";
-      } catch {}
+      } catch { }
     }
     return "";
   });
@@ -410,11 +410,10 @@ export const RewardModal: React.FC<RewardModalProps> = ({
                     key={city}
                     type="button"
                     onClick={() => setSelectedCity(city)}
-                    className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase border border-[#1C1C1C] cursor-pointer transition-colors ${
-                      selectedCity === city
+                    className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase border border-[#1C1C1C] cursor-pointer transition-colors ${selectedCity === city
                         ? "bg-[#5D00FF] text-white shadow-[1px_1px_0px_#1C1C1C]"
                         : "bg-white text-gray-800 hover:bg-gray-100"
-                    }`}
+                      }`}
                   >
                     {city}
                   </button>
@@ -457,8 +456,12 @@ export const RewardModal: React.FC<RewardModalProps> = ({
             }}
             className="w-full py-3.5 px-4 rounded-xl bg-[#FFE600] hover:bg-[#fed900] active:scale-98 text-[#1C1C1C] font-black text-xs sm:text-sm uppercase border-2 border-[#1C1C1C] shadow-[4px_4px_0px_#1C1C1C] flex items-center justify-center gap-2 transition-all cursor-pointer animate-bounce"
           >
-            <Ticket className="w-4 h-4" />
-            <span>That’s it! Tap here to grab your discount code for the offline Bombay Bandhunt. ➔</span>
+            <Ticket className="w-4 h-4 shrink-0" />
+            <span>
+              That&apos;s it! Fred just got an Actual Life इंडिया टूर.
+              <br />
+              Now go grab the 2 free tickets!
+            </span>
           </button>
         ) : secondsLeft > 0 ? (
           <div className="w-full py-3 px-4 rounded-xl bg-[#F1F5F9] border-2 border-[#1C1C1C] text-[#1C1C1C] font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 shadow-[2px_2px_0px_#1C1C1C]">
